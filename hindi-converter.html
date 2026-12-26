@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>힌디어 다중 문자 변환기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .font-deva {
+      font-family: 'Noto Sans Devanagari', sans-serif;
+    }
+    .font-hangul {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    .font-cyr {
+      font-family: 'Noto Sans', 'Inter', sans-serif;
+    }
+    .word-chip {
+      position: relative;
+      display: inline-block;
+      border-radius: 0.375rem;
+      padding: 0.05rem 0.25rem;
+      transition: background-color 0.15s ease, color 0.15s ease;
+      cursor: help;
+    }
+    .word-chip:hover {
+      background-color: #e0e7ff;
+      color: #312e81;
+    }
+    .word-chip.pinned {
+      background-color: #c7d2fe;
+      color: #1e1b4b;
+      box-shadow: 0 0 0 1.5px #6366f1;
+    }
+    .word-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      transition: opacity 0.12s ease;
+    }
+    .word-tooltip.pinned {
+      pointer-events: auto;
+      user-select: text;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          ह
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+            힌디어 다중 문자 변환기
+          </h1>
+          <p class="text-xs text-slate-500">
+            데바나가리 · 로마자(정밀/간략) · 키릴 · 한글 양방향 변환
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="btnOpenRules"
+          type="button"
+          class="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+        >
+          한글 변환 규칙
+        </button>
+        <button
+          id="btnClearAll"
+          type="button"
+          class="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition"
+        >
+          지우기
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-5">
+    <!-- 샘플 프리셋 바 -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-xs font-semibold text-slate-500 mr-1">예시 입력:</span>
+      <button type="button" data-sample="नमस्ते" class="sample-btn px-3 py-1.5 text-xs rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition">नमस्ते (나마스테)</button>
+      <button type="button" data-sample="धन्यवाद" class="sample-btn px-3 py-1.5 text-xs rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition">धन्यवाद (단야바드)</button>
+      <button type="button" data-sample="कृपया" class="sample-btn px-3 py-1.5 text-xs rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition">कृपया (크르파야)</button>
+      <button type="button" data-sample="नमस्कार" class="sample-btn px-3 py-1.5 text-xs rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition">नमस्कार (나마스카르)</button>
+      <button type="button" data-sample="भारत" class="sample-btn px-3 py-1.5 text-xs rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 transition">भारत (바라트)</button>
+      <button type="button" data-sample="dhanayavaada" class="sample-btn px-3 py-1.5 text-xs rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition">로마자: dhanayavaada</button>
+    </div>
+
+    <!-- 양방향 변환 그리드 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- 입력 카드 (데바나가리 또는 로마자) -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-slate-800">입력</span>
+            <span id="detectedModeBadge" class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-indigo-100 text-indigo-700">
+              데바나가리 자동 감지
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnCopyInput" class="px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+              복사
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="inputText"
+          rows="6"
+          placeholder="힌디어(नमस्ते, धन्यवाद) 또는 로마자(namaste, dhanyavād, ṛṣi)를 입력하세요..."
+          class="w-full p-4 text-xl sm:text-2xl font-deva leading-relaxed text-slate-900 placeholder:text-slate-400 placeholder:text-sm focus:outline-none resize-y flex-1"
+        >धन्यवाद</textarea>
+
+        <!-- 구글 번역 스타일 하단 로마자 바 (정밀 / 간략) -->
+        <div class="border-t border-slate-200 bg-slate-50 px-4 py-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">로마자</span>
+              <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+                <button type="button" id="btnRomanPrecise" class="px-2.5 py-0.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition">
+                  정밀 (IAST)
+                </button>
+                <button type="button" id="btnRomanSimple" class="px-2.5 py-0.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition">
+                  간략
+                </button>
+              </div>
+            </div>
+            <button type="button" id="btnCopyRoman" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">
+              로마자 복사
+            </button>
+          </div>
+          <!-- 높이 고정 -->
+          <div id="romanOutput" class="text-sm sm:text-base font-medium text-slate-800 h-8 overflow-y-auto break-words leading-snug">
+            dhanyavāda
+          </div>
+        </div>
+      </section>
+
+      <!-- 출력 카드 (한글 & 키릴) -->
+      <div class="space-y-5 flex flex-col">
+        <!-- 한글 변환 -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+            <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-slate-800">한글 변환</span>
+            <span class="text-[11px] text-slate-500">무기음 된소리 · ṛ/ḷ=ㄹ · a=ㅓ · bh/dh/gh=ㅂ/ㄷ/ㄱ</span>
+          </div>
+          <button type="button" id="btnCopyHangul" class="px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+              복사
+            </button>
+          </div>
+          <div id="hangulOutput" class="font-hangul p-4 h-36 overflow-y-auto text-lg sm:text-xl font-semibold text-indigo-950 tracking-normal leading-relaxed whitespace-pre-wrap break-words">
+            단야바드
+          </div>
+        </section>
+
+        <!-- 키릴 변환 -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm flex-1 flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-slate-800">키릴 변환</span>
+              <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+                <button type="button" id="btnCyrSimple" class="px-2.5 py-0.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition">
+                  간략
+                </button>
+                <button type="button" id="btnCyrPrecise" class="px-2.5 py-0.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition">
+                  정밀
+                </button>
+              </div>
+              <span class="text-[11px] text-slate-500 hidden sm:inline">Кириллица</span>
+            </div>
+            <button type="button" id="btnCopyCyrillic" class="px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+              복사
+            </button>
+          </div>
+          <div id="cyrillicOutput" class="font-cyr p-4 h-36 overflow-y-auto text-base sm:text-lg font-medium text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
+            дханьявада
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 데바나가리 역변환 (로마자 입력 시 참고용) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-slate-800">데바나가리 (정규화 / 역변환)</span>
+          <span class="text-[11px] text-slate-500">어절 호버·클릭 시 출력 양상 팝업</span>
+        </div>
+        <button type="button" id="btnCopyDeva" class="px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+          복사
+        </button>
+      </div>
+      <div id="devaOutput" class="p-4 h-32 overflow-y-auto text-2xl font-deva text-slate-900 break-words whitespace-pre-wrap">
+        धन्यवाद
+      </div>
+    </section>
+
+    <!-- 어절 호버/고정 원문·출력 팝업창 -->
+    <div id="wordTooltip" class="word-tooltip hidden bg-slate-900 text-white px-3 py-2 rounded-xl shadow-xl border border-slate-700/60 max-w-xs">
+      <div id="tooltipPrimary" class="font-deva text-base font-semibold leading-snug text-white"></div>
+      <div id="tooltipSecondary" class="text-[11px] text-indigo-200 mt-0.5 leading-snug"></div>
+      <div id="tooltipHint" class="text-[10px] text-slate-400 mt-1 hidden flex items-center justify-between gap-2">
+        <span>📌 고정됨 (바깥 클릭 시 해제)</span>
+        <button id="btnCopyTooltip" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-white transition">복사</button>
+      </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toastMsg" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm shadow-lg">
+      복사되었습니다.
+    </div>
+  </main>
+
+  <!-- 한글 변환 규칙 모달 -->
+  <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h2 class="text-base font-bold text-slate-900">사용자 지정 한글 변환 규칙</h2>
+        <button id="btnCloseRules" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+      </div>
+      <ul class="text-sm text-slate-700 space-y-2 list-disc pl-5 leading-relaxed">
+        <li><strong>무기음</strong>은 한글 된소리로 표시합니다.</li>
+        <li><strong>특수 치환</strong>: <code class="bg-slate-100 px-1 rounded">s=ㅆ</code>, <code class="bg-slate-100 px-1 rounded">ś=ㅅ+ㅣ</code>, <code class="bg-slate-100 px-1 rounded">ṣ=ㅅ</code>, <code class="bg-slate-100 px-1 rounded">ñ=ㄴ+ㅣ</code> (<code>+ㅣ</code>는 ㅑ, ㅕ, ㅛ, ㅠ, ㅒ, ㅖ 등 구개음화 모음으로 반영).</li>
+        <li><strong>음절말 받침 제한</strong>: <code class="bg-slate-100 px-1 rounded">k, t, p, ṅ, n, m, ñ, ं, l</code> 외의 자음이 음절말에 오면 자음 뒤에 <code class="bg-slate-100 px-1 rounded">ㅡ</code>를 추가합니다.</li>
+        <li><strong>아누스바라(ं) 동화</strong>: 뒤 자음이 연구개음·후음이면 <code class="bg-slate-100 px-1 rounded">ㅇ</code>, 경구개·권설·치조(치음)이면 <code class="bg-slate-100 px-1 rounded">ㄴ</code>, 양순음이면 <code class="bg-slate-100 px-1 rounded">ㅁ</code>으로 변환합니다.</li>
+        <li><strong>같은 조음 위치 겹자음</strong>: 파열음·파찰음·마찰음이 같은 조음 위치로 겹칠 때 뒤 자음만 변환합니다 (예: <code class="bg-slate-100 px-1 rounded">cch→ㅊ</code>, <code class="bg-slate-100 px-1 rounded">kk→ㄲ</code>, <code class="bg-slate-100 px-1 rounded">tt→ㄸ</code>, <code class="bg-slate-100 px-1 rounded">ss→ㅆ</code>; 비음 <code class="bg-slate-100 px-1 rounded">mm</code> 등은 기존과 동일).</li>
+        <li><strong>ṅ, l 위치별 표기</strong>: 받침은 <code class="bg-slate-100 px-1 rounded">ㅇ, ㄹ</code>, 모음 사이는 <code class="bg-slate-100 px-1 rounded">ㅇㅇ, ㄹㄹ</code>, 어두는 <code class="bg-slate-100 px-1 rounded">응ㅇ, ㄹ</code>로 처리합니다.</li>
+        <li><strong>y 처리</strong>: 어두 또는 자음 뒤의 <code class="bg-slate-100 px-1 rounded">CyV</code> 구조는 C를 초성으로 병합 (예: <code>nya→냐</code>). 모음 뒤에서는 적용하지 않음 (예: <code>anya→언여</code>). 어말 또는 자음 앞의 y는 <code>ㅣ</code>로 변환 (예: <code>cay→쩌이</code>).</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. 상수 및 매핑 테이블
+      // =====================================================================
+      const VIRAMA = '्';
+      const NUKTA = '़';
+      const ANUSVARA = 'ं';
+      const VISARGA = 'ः';
+      const CANDRABINDU = 'ँ';
+
+      // 한글 초성 (무기음=된소리, ś=ㅅ+ㅣ, ṣ=ㅅ, ñ=ㄴ+ㅣ, ṛ/ḷ=ㄹ, bh/dh/gh=ㅂ/ㄷ/ㄱ)
+      const HANGUL_CHO = {
+        'k': 'ㄲ', 'kh': 'ㅋ', 'g': 'ㄱ', 'gh': 'ㄱ', 'ṅ': 'ㅇ',
+        'c': 'ㅉ', 'ch': 'ㅊ', 'j': 'ㅈ', 'jh': 'ㅈ', 'ñ': 'ㄴ',
+        'ṭ': 'ㄸ', 'ṭh': 'ㅌ', 'ḍ': 'ㄷ', 'ḍh': 'ㄷ', 'ṇ': 'ㄴ',
+        't': 'ㄸ', 'th': 'ㅌ', 'd': 'ㄷ', 'dh': 'ㄷ', 'n': 'ㄴ',
+        'p': 'ㅃ', 'ph': 'ㅍ', 'b': 'ㅂ', 'bh': 'ㅂ', 'm': 'ㅁ',
+        'y': 'ㅇ', 'r': 'ㄹ', 'l': 'ㄹ', 'v': 'ㅂ', 'w': 'ㅂ',
+        'ś': 'ㅅ', 'ṣ': 'ㅅ', 's': 'ㅆ', 'h': 'ㅎ',
+        'q': 'ㅋ', 'z': 'ㅈ', 'f': 'ㅍ', 'ṛ': 'ㄹ', 'ḷ': 'ㄹ', 'ṛh': 'ㄹ'
+      };
+
+      // 데바나가리 자음 -> IAST 로마자 매핑
+      const DEVA_CONS = {
+        'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ṅ',
+        'च': 'c', 'छ': 'ch', 'ज': 'j', 'झ': 'jh', 'ञ': 'ñ',
+        'ट': 'ṭ', 'ठ': 'ṭh', 'ड': 'ḍ', 'ढ': 'ḍh', 'ण': 'ṇ',
+        'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+        'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+        'य': 'y', 'र': 'r', 'ल': 'l', 'ळ': 'ḷ', 'व': 'v',
+        'श': 'ś', 'ष': 'ṣ', 'स': 's', 'ह': 'h',
+        'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'ṛ', 'ढ़': 'ṛh', 'फ़': 'f'
+      };
+
+      // 데바나가리 독립 모음
+      const DEVA_VOWEL_INDEP = {
+        'अ': 'a', 'आ': 'ā', 'इ': 'i', 'ई': 'ī', 'उ': 'u', 'ऊ': 'ū',
+        'ऋ': 'ṛ', 'ॠ': 'ṝ', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au'
+      };
+
+      // 데바나가리 모음 부호 (matra)
+      const DEVA_MATRA = {
+        'ा': 'ā', 'ि': 'i', 'ी': 'ī', 'ु': 'u', 'ू': 'ū',
+        'ृ': 'ṛ', 'ॄ': 'ṝ', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au'
+      };
+
+      // 역변환용 (IAST -> 데바나가리)
+      const IAST_TO_DEVA_CONS = {
+        'kh': 'ख', 'gh': 'घ', 'ch': 'छ', 'jh': 'झ',
+        'ṭh': 'ठ', 'ḍh': 'ढ', 'th': 'थ', 'dh': 'ध',
+        'ph': 'फ', 'bh': 'भ', 'ṅ': 'ङ', 'ñ': 'ञ',
+        'ṭ': 'ट', 'ḍ': 'ड', 'ṇ': 'ण', 'ś': 'श',
+        'ṣ': 'ष', 'k': 'क', 'g': 'ग', 'c': 'च',
+        'j': 'ज', 't': 'त', 'd': 'द', 'n': 'न',
+        'p': 'प', 'b': 'ब', 'm': 'म', 'y': 'य',
+        'r': 'र', 'l': 'ल', 'ḷ': 'ळ', 'v': 'व',
+        'w': 'व', 's': 'स', 'h': 'ह', 'q': 'क़',
+        'z': 'ज़', 'f': 'फ़', 'ṛ': 'ड़', 'ṛh': 'ढ़'
+      };
+
+      const IAST_TO_INDEP = {
+        'a': 'अ', 'ā': 'आ', 'i': 'इ', 'ī': 'ई',
+        'u': 'उ', 'ū': 'ऊ', 'ṛ': 'ऋ', 'ṝ': 'ॠ',
+        'e': 'ए', 'ai': 'ऐ', 'o': 'ओ', 'au': 'औ'
+      };
+
+      const IAST_TO_MATRA = {
+        'ā': 'ा', 'i': 'ि', 'ī': 'ी', 'u': 'ु',
+        'ū': 'ू', 'ṛ': 'ृ', 'ṝ': 'ॄ', 'e': 'े',
+        'ai': 'ै', 'o': 'ो', 'au': 'ौ'
+      };
+
+      const HANGUL_VOWEL = {
+        'a': 'ㅓ', 'ā': 'ㅏ', 'i': 'ㅣ', 'ī': 'ㅣ',
+        'u': 'ㅜ', 'ū': 'ㅜ', 'e': 'ㅔ', 'ai': 'ㅐ',
+        'o': 'ㅗ', 'au': 'ㅗ'
+      };
+
+      const HANGUL_VOWEL_PALATAL = {
+        'a': 'ㅕ', 'ā': 'ㅑ', 'i': 'ㅣ', 'ī': 'ㅣ',
+        'u': 'ㅠ', 'ū': 'ㅠ', 'e': 'ㅖ', 'ai': 'ㅒ',
+        'o': 'ㅛ', 'au': 'ㅛ'
+      };
+
+      // y-glide 전용 (병합 시 ya/yā → ㅑ 등)
+      const HANGUL_VOWEL_Y_GLIDE = {
+        'a': 'ㅑ', 'ā': 'ㅑ', 'i': 'ㅣ', 'ī': 'ㅣ',
+        'u': 'ㅠ', 'ū': 'ㅠ', 'e': 'ㅖ', 'ai': 'ㅒ',
+        'o': 'ㅛ', 'au': 'ㅛ'
+      };
+
+      const HANGUL_ALLOWED_JONG = {
+        //'k': 'ㄱ', 't': 'ㅅ', 'p': 'ㅂ', 
+        'ṅ': 'ㅇ', 'ṇ': 'ㄴ', 'n': 'ㄴ', 'm': 'ㅁ', 'ñ': 'ㄴ', 'l': 'ㄹ'
+      };
+
+      const CYR_CONS = {
+        'k': 'к', 'kh': 'кх', 'g': 'г', 'gh': 'гх', 'ṅ': 'нг',
+        'c': 'ч', 'ch': 'чх', 'j': 'дж', 'jh': 'джх', 'ñ': 'нь',
+        'ṭ': 'т', 'ṭh': 'тх', 'ḍ': 'д', 'ḍh': 'дх', 'ṇ': 'н',
+        't': 'т', 'th': 'тх', 'd': 'д', 'dh': 'дх', 'n': 'н',
+        'p': 'п', 'ph': 'пх', 'b': 'б', 'bh': 'бх', 'm': 'м',
+        'y': 'й', 'r': 'р', 'l': 'л', 'ḷ': 'л', 'v': 'в', 'w': 'в',
+        'ś': 'ш', 'ṣ': 'ш', 's': 'с', 'h': 'х',
+        'q': 'к', 'z': 'з', 'f': 'ф', 'ṛ': 'р', 'ṛh': 'рх'
+      };
+
+      const CYR_CONS_PRECISE = Object.assign({}, CYR_CONS, {
+        'ṅ': 'ᵸ',
+        'ṭ': 'т̣',
+        'ḍ': 'д̣',
+        'ṇ': 'н̣',
+        'ṣ': 'ш̣',
+        'j': 'џ'
+      });
+
+      const CYR_VOWEL = {
+        'a': 'а', 'ā': 'а', 'i': 'и', 'ī': 'и',
+        'u': 'у', 'ū': 'у', 'ṛ': 'ри', 'ṝ': 'ри',
+        'e': 'е', 'ai': 'ай', 'o': 'о', 'au': 'ау'
+      };
+
+      const CYR_VOWEL_PRECISE = {
+        'a': 'ә', 'ā': 'а', 'i': 'и', 'ī': 'ӣ',
+        'u': 'у', 'ū': 'ӯ', 'ṛ': 'р̣', 'ṝ': 'р̣̄',
+        'e': 'е', 'ai': 'ай', 'o': 'о̄', 'au': 'ау'
+      };
+
+      const ROMAN_TOKENS = [
+        'kh', 'gh', 'ch', 'jh', 'ṭh', 'ḍh', 'th', 'dh', 'ph', 'bh', 'ṛh',
+        'ai', 'au', 'aa', 'ee', 'oo',
+        'ā', 'ī', 'ū', 'ṛ', 'ṝ', 'e', 'o', 'a', 'i', 'u',
+        'ṅ', 'ñ', 'ṭ', 'ḍ', 'ṇ', 'ś', 'ṣ', 'ṃ', 'm̐', 'ḥ',
+        'k', 'g', 'c', 'j', 't', 'd', 'n', 'p', 'b', 'm', 'y', 'r', 'l', 'ḷ', 'v', 'w', 's', 'h', 'q', 'z', 'f', 'ṛ'
+      ];
+
+      function isVowelToken(tok) {
+        return ['a', 'ā', 'i', 'ī', 'u', 'ū', 'ṛ', 'ṝ', 'e', 'o', 'ai', 'au', 'aa', 'ee', 'oo'].includes(tok);
+      }
+
+      function isDevanagari(text) {
+        return /[\u0900-\u097F]/.test(text);
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toastMsg');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.add('hidden'), 1800);
+      }
+
+      function copyText(text) {
+        if (!text) return;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('복사되었습니다.');
+        } catch (err) {
+          showToast('복사에 실패했습니다.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function renderWordChips(container, displayText, primaryList, secondaryList) {
+        container.innerHTML = '';
+        if (!displayText) return;
+
+        // \t, \n, 공백을 보존하면서 어절(non-whitespace)만 칩으로 렌더링
+        const parts = displayText.split(/([ \t\r\n]+)/);
+        let wordIdx = 0;
+
+        parts.forEach((part) => {
+          if (!part) return;
+          if (/^[ \t\r\n]+$/.test(part)) {
+            container.appendChild(document.createTextNode(part));
+            return;
+          }
+
+          const span = document.createElement('span');
+          span.className = 'word-chip';
+          span.textContent = part;
+          const pText = primaryList[wordIdx] || primaryList[primaryList.length - 1] || '';
+          const sText = secondaryList[wordIdx] || '';
+
+          span.addEventListener('mouseenter', () => {
+            if (!pinnedChip) showWordTooltip(span, pText, sText, false);
+          });
+          span.addEventListener('mouseleave', () => {
+            if (!pinnedChip) hideWordTooltip();
+          });
+          span.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (pinnedChip === span) {
+              clearPinnedChip();
+            } else {
+              if (pinnedChip) pinnedChip.classList.remove('pinned');
+              pinnedChip = span;
+              span.classList.add('pinned');
+              showWordTooltip(span, pText, sText, true);
+            }
+          });
+
+          container.appendChild(span);
+          wordIdx++;
+        });
+      }
+
+      function updateAll() {
+        clearPinnedChip();
+        const inputEl = document.getElementById('inputText');
+        const raw = inputEl.value;
+        const badge = document.getElementById('detectedModeBadge');
+
+        let devaText = raw;
+        if (!isDevanagari(raw) && raw.trim().length > 0) {
+          badge.textContent = '로마자 → 데바나가리 역변환';
+          devaText = romanToDevanagari(raw);
+        } else {
+          badge.textContent = '데바나가리 자동 감지';
+        }
+
+        const tokens = parseDevanagariToTokens(devaText);
+        const precise = tokensToRomanPrecise(tokens);
+        const simple = toRomanSimple(precise);
+        const hangul = tokensToHangul(tokens);
+        const cyrillic = tokensToCyrillic(tokens, cyrillicMode === 'precise');
+
+        currentHangulText = hangul;
+        currentCyrillicText = cyrillic;
+
+        const activeRoman = romanMode === 'precise' ? precise : simple;
+        document.getElementById('romanOutput').textContent = activeRoman;
+
+        const devaWords = devaText.trim() ? devaText.trim().split(/\s+/) : [];
+        const hangulWords = hangul.trim() ? hangul.trim().split(/\s+/) : [];
+        const cyrillicWords = cyrillic.trim() ? cyrillic.trim().split(/\s+/) : [];
+        const romanWords = activeRoman.trim() ? activeRoman.trim().split(/\s+/) : [];
+
+        lastWordsState = { devaWords, hangulWords, cyrillicWords, romanWords };
+
+        // 출력(한글, 키릴) -> 원문 데바나가리 + 로마자 팝업 (\t, \n 보존)
+        renderWordChips(document.getElementById('hangulOutput'), hangul, devaWords, romanWords);
+        renderWordChips(document.getElementById('cyrillicOutput'), cyrillic, devaWords, romanWords);
+
+        // 입력/데바나가리 -> 출력 양상(한글 · 키릴 · 로마자) 팝업 (\t, \n 보존)
+        const devaSecondary = romanWords.map((r, i) => `${cyrillicWords[i] || ''} · ${r}`);
+        renderWordChips(document.getElementById('devaOutput'), devaText, hangulWords, devaSecondary);
+      }
+
+      function showWordTooltip(target, primaryText, secondaryText, isPinned = false, customRect = null) {
+        if (!primaryText) return;
+        const rect = customRect || target.getBoundingClientRect();
+        tooltipPrimary.textContent = primaryText;
+        tooltipSecondary.textContent = secondaryText || '';
+        tooltipHint.classList.toggle('hidden', !isPinned);
+        tooltipEl.classList.toggle('pinned', isPinned);
+        tooltipEl.classList.remove('hidden');
+
+        // 글자를 가리지 않도록 위쪽에 충분한 간격(16px)을 두고,
+        // 상단 공간이 부족하면 글자 아래쪽으로 자동 배치합니다.
+        const tooltipRect = tooltipEl.getBoundingClientRect();
+        const gap = 16;
+        const placeBelow = rect.top - tooltipRect.height - gap < 8;
+
+        tooltipEl.style.left = `${rect.left + rect.width / 2}px`;
+        if (placeBelow) {
+          tooltipEl.style.top = `${rect.bottom + gap}px`;
+          tooltipEl.style.transform = 'translate(-50%, 0)';
+        } else {
+          tooltipEl.style.top = `${rect.top - gap}px`;
+          tooltipEl.style.transform = 'translate(-50%, -100%)';
+        }
+      }
+
+      // =====================================================================
+      // 3. 데바나가리 -> 토큰 파싱 (schwa 삭제 반영)
+      // =====================================================================
+      function parseDevanagariToTokens(text) {
+        const tokens = [];
+        const chars = Array.from(text);
+        let i = 0;
+
+        while (i < chars.length) {
+          const ch = chars[i];
+
+          // Nukta 결합 자음 확인
+          let consKey = null;
+          if (chars[i + 1] === NUKTA && DEVA_CONS[ch + NUKTA]) {
+            consKey = ch + NUKTA;
+          } else if (DEVA_CONS[ch]) {
+            consKey = ch;
+          }
+
+          if (consKey) {
+            const consRoman = DEVA_CONS[consKey];
+            i += (consKey.length === 2 ? 2 : 1);
+
+            let hasVirama = false;
+            let matraRoman = null;
+
+            if (chars[i] === VIRAMA) {
+              hasVirama = true;
+              i++;
+            } else if (DEVA_MATRA[chars[i]]) {
+              matraRoman = DEVA_MATRA[chars[i]];
+              i++;
+            }
+
+            let nasal = null;
+            if (chars[i] === ANUSVARA) {
+              nasal = 'ṃ';
+              i++;
+            } else if (chars[i] === CANDRABINDU) {
+              nasal = 'm̐';
+              i++;
+            }
+
+            let visarga = false;
+            if (chars[i] === VISARGA) {
+              visarga = true;
+              i++;
+            }
+
+            tokens.push({
+              type: 'SYLLABLE',
+              cons: consRoman,
+              virama: hasVirama,
+              vowel: hasVirama ? null : (matraRoman || 'a'),
+              nasal,
+              visarga
+            });
+            continue;
+          }
+
+          if (DEVA_VOWEL_INDEP[ch]) {
+            i++;
+            let nasal = null;
+            if (chars[i] === ANUSVARA) {
+              nasal = 'ṃ';
+              i++;
+            } else if (chars[i] === CANDRABINDU) {
+              nasal = 'm̐';
+              i++;
+            }
+            tokens.push({
+              type: 'VOWEL',
+              vowel: DEVA_VOWEL_INDEP[ch],
+              nasal
+            });
+            continue;
+          }
+
+          if (ch === ANUSVARA) {
+            tokens.push({ type: 'NASAL', val: 'ṃ' });
+            i++;
+            continue;
+          }
+
+          tokens.push({ type: 'RAW', val: ch });
+          i++;
+        }
+
+        // 힌디어 단어 끝 schwa 탈락 (단순 휴리스틱)
+        for (let idx = 0; idx < tokens.length; idx++) {
+          const cur = tokens[idx];
+          if (cur.type === 'SYLLABLE' && !cur.virama && cur.vowel === 'a') {
+            const next = tokens[idx + 1];
+            const isWordEnd = !next || next.type === 'RAW';
+            if (isWordEnd && idx > 0) {
+              cur.vowel = null;
+              cur.virama = true;
+            }
+          }
+        }
+
+        return tokens;
+      }
+
+      // =====================================================================
+      // 4. 로마자 -> 데바나가리 역변환
+      // =====================================================================
+      function normalizeRoman(text) {
+        return text
+          .toLowerCase()
+          .replace(/sh/g, 'ś')
+          .replace(/gy/g, 'jñ')
+          .replace(/ny/g, 'ñ')
+          .replace(/ng/g, 'ṅ')
+          .replace(/aa/g, 'ā')
+          .replace(/ee/g, 'ī')
+          .replace(/oo/g, 'ū');
+      }
+
+      function tokenizeRoman(text) {
+        const lower = normalizeRoman(text);
+        const tokens = [];
+        let i = 0;
+
+        while (i < lower.length) {
+          let matched = null;
+          for (const candidate of ROMAN_TOKENS) {
+            if (lower.startsWith(candidate, i)) {
+              matched = candidate;
+              break;
+            }
+          }
+          if (matched) {
+            tokens.push({
+              type: isVowelToken(matched) ? 'V' : (matched === 'ṃ' || matched === 'm̐' ? 'M' : 'C'),
+              val: matched
+            });
+            i += matched.length;
+          } else {
+            tokens.push({ type: 'RAW', val: lower[i] });
+            i++;
+          }
+        }
+        return tokens;
+      }
+
+      function romanToDevanagari(text) {
+        const tokens = tokenizeRoman(text);
+        let out = '';
+
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if (t.type === 'RAW') {
+            out += t.val;
+            continue;
+          }
+          if (t.type === 'M') {
+            out += ANUSVARA;
+            continue;
+          }
+          if (t.type === 'V') {
+            out += IAST_TO_INDEP[t.val] || t.val;
+            continue;
+          }
+          if (t.type === 'C') {
+            const devaCons = IAST_TO_DEVA_CONS[t.val] || t.val;
+            const next = tokens[i + 1];
+            if (next && next.type === 'V') {
+              out += devaCons + (next.val === 'a' ? '' : (IAST_TO_MATRA[next.val] || ''));
+              i++;
+            } else {
+              out += devaCons + VIRAMA;
+            }
+          }
+        }
+        return out;
+      }
+
+      function tokensToCyrillic(tokens, precise = false) {
+        const consMap = precise ? CYR_CONS_PRECISE : Object.assign({}, CYR_CONS, { 'ṅ': 'н' });
+        const vowelMap = precise ? CYR_VOWEL_PRECISE : CYR_VOWEL;
+        const nasalSymbol = (nextTok) => {
+          if (precise) return 'ᵸ';
+          if (nextTok && nextTok.type === 'SYLLABLE' && ['p', 'ph', 'b', 'bh', 'm', 'f', 'v', 'w'].includes(nextTok.cons)) {
+            return 'м';
+          }
+          return 'н';
+        };
+        let out = '';
+
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          const nextTok = tokens[i + 1];
+          if (t.type === 'RAW') {
+            out += t.val;
+            continue;
+          }
+          if (t.type === 'NASAL') {
+            out += precise ? 'ᵸ' : 'н';
+            continue;
+          }
+          if (t.type === 'VOWEL') {
+            const nasalMark = t.nasal ? (precise ? 'ᵸ' : 'н') : '';
+            out += (vowelMap[t.vowel] || 'а') + nasalMark;
+            continue;
+          }
+          if (t.type === 'SYLLABLE') {
+            const nasalMark = t.nasal ? (precise ? 'ᵸ' : 'н') : '';
+            // йа -> я / йā -> я̄, йу -> ю / йū -> ю̄
+            if (t.cons === 'y' && t.vowel) {
+              let yv = null;
+              if (t.vowel === 'a') yv = precise ? 'йә' : 'я';
+              else if (t.vowel === 'ā') yv = 'я';
+              else if (t.vowel === 'u') yv = 'ю';
+              else if (t.vowel === 'ū') yv = precise ? 'ю̄' : 'ю';
+              if (yv) {
+                out += yv + nasalMark + (t.visarga ? 'х' : '');
+                continue;
+              }
+            }
+            const c = consMap[t.cons] || t.cons;
+            const v = t.vowel ? (vowelMap[t.vowel] || (precise ? 'ә' : 'а')) : '';
+            out += c + v + nasalMark + (t.visarga ? 'х' : '');
+          }
+        }
+
+        // 조합된 йа, йу (독립 모음 결합 등)도 я, ю로 정리
+        if (precise) {
+          out = out
+            .replace(/йа/g, 'я')
+            .replace(/йū/g, 'ю̄')
+            .replace(/йӯ/g, 'ю̄')
+            .replace(/йә/g, 'йә')
+            .replace(/йа/g, 'я')
+            .replace(/йу/g, 'ю');
+        } else {
+          out = out.replace(/йа/g, 'я').replace(/йу/g, 'ю');
+        }
+        return out;
+      }
+
+      // =====================================================================
+      // 5. 로마자 (정밀 / 간략) 및 키릴 변환
+      // =====================================================================
+      function tokensToRomanPrecise(tokens) {
+        return tokens.map((t) => {
+          if (t.type === 'RAW') return t.val;
+          if (t.type === 'NASAL') return 'ṃ';
+          if (t.type === 'VOWEL') return t.vowel + (t.nasal ? 'ṃ' : '');
+          return t.cons + (t.vowel || '') + (t.nasal ? 'ṃ' : '') + (t.visarga ? 'ḥ' : '');
+        }).join('');
+      }
+
+      function toRomanSimple(precise) {
+        return precise
+          .replace(/ā/g, 'aa')
+          .replace(/ī/g, 'i')
+          .replace(/ū/g, 'u')
+          .replace(/ṛ/g, 'ri')
+          .replace(/ṝ/g, 'ri')
+          .replace(/ṅ/g, 'n')
+          .replace(/ñ/g, 'ny')
+          .replace(/ṭ/g, 't')
+          .replace(/ḍ/g, 'd')
+          .replace(/ṇ/g, 'n')
+          .replace(/ś/g, 'sh')
+          .replace(/ṣ/g, 'sh')
+          .replace(/ṃ/g, 'n')
+          .replace(/ḥ/g, 'h');
+      }
+
+      // =====================================================================
+      // 6. 한글 변환 (사용자 지정 규칙)
+      // =====================================================================
+      const STOP_PLACE = {
+        'k': 'velar', 'kh': 'velar', 'g': 'velar', 'gh': 'velar', 'q': 'velar', 'h': 'velar',
+        'c': 'palatal', 'ch': 'palatal', 'j': 'palatal', 'jh': 'palatal', 'ś': 'palatal',
+        'ṭ': 'retroflex', 'ṭh': 'retroflex', 'ḍ': 'retroflex', 'ḍh': 'retroflex', 'ṣ': 'retroflex',
+        't': 'dental', 'th': 'dental', 'd': 'dental', 'dh': 'dental', 's': 'dental', 'z': 'dental',
+        'p': 'labial', 'ph': 'labial', 'b': 'labial', 'bh': 'labial', 'f': 'labial'
+      };
+
+      const CONSONANT_MANNER = {
+        'k': 'stop', 'kh': 'stop', 'g': 'stop', 'gh': 'stop', 'q': 'stop',
+        'ṭ': 'stop', 'ṭh': 'stop', 'ḍ': 'stop', 'ḍh': 'stop', 'ṛ': 'stop', 'ṛh': 'stop',
+        't': 'stop', 'th': 'stop', 'd': 'stop', 'dh': 'stop',
+        'p': 'stop', 'ph': 'stop', 'b': 'stop', 'bh': 'stop',
+        'c': 'affricate', 'ch': 'affricate', 'j': 'affricate', 'jh': 'affricate',
+        'ś': 'fricative', 'ṣ': 'fricative', 's': 'fricative', 'z': 'fricative', 'f': 'fricative', 'h': 'fricative'
+      };
+
+      function getAnusvaraJong(nextTok) {
+        if (!nextTok) return 'ㅇ';
+        if (nextTok.type === 'SYLLABLE') {
+          const c = nextTok.cons;
+          // 연구개음, 후음 -> ㅇ
+          if (['k', 'kh', 'g', 'gh', 'ṅ', 'q', 'h'].includes(c)) return 'ㅇ';
+          // 양순음 -> ㅁ
+          if (['p', 'ph', 'b', 'bh', 'm', 'f', 'v', 'w'].includes(c)) return 'ㅁ';
+          // 경구개, 권설, 치조(치음) -> ㄴ
+          if (['c', 'ch', 'j', 'jh', 'ñ', 'ś', 'ṭ', 'ṭh', 'ḍ', 'ḍh', 'ṇ', 'ṣ', 't', 'th', 'd', 'dh', 'n', 's', 'z', 'l', 'r', 'ṛ', 'ṛh', 'ḷ'].includes(c)) return 'ㄴ';
+        }
+        return 'ㅇ';
+      }
+
+      const CHO_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+      const JUNG_LIST = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+      const JONG_LIST = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+      function composeHangul(cho, jung, jong = '') {
+        const choIdx = CHO_LIST.indexOf(cho);
+        const jungIdx = JUNG_LIST.indexOf(jung);
+        const jongIdx = JONG_LIST.indexOf(jong || '');
+        if (choIdx === -1 || jungIdx === -1) return (cho || '') + (jung || '') + (jong || '');
+        const code = 0xAC00 + (choIdx * 21 + jungIdx) * 28 + (jongIdx === -1 ? 0 : jongIdx);
+        return String.fromCharCode(code);
+      }
+
+      function tokensToHangul(tokens) {
+        const syllables = [];
+        let atWordStart = true;
+
+        for (let i = 0; i < tokens.length; i++) {
+          const tok = tokens[i];
+          const nextTokForNasal = tokens[i + 1];
+          const nasalJong = tok.nasal ? getAnusvaraJong(nextTokForNasal) : '';
+
+          if (tok.type === 'RAW') {
+            syllables.push({ raw: tok.val });
+            atWordStart = /[\s\p{P}]/u.test(tok.val);
+            continue;
+          }
+
+          if (tok.type === 'NASAL') {
+            const j = getAnusvaraJong(nextTokForNasal);
+            if (syllables.length > 0 && !syllables[syllables.length - 1].raw && !syllables[syllables.length - 1].jong) {
+              syllables[syllables.length - 1].jong = j;
+            } else {
+              syllables.push({ cho: 'ㅇ', jung: 'ㅡ', jong: j });
+            }
+            atWordStart = false;
+            continue;
+          }
+
+          if (tok.type === 'VOWEL') {
+            const v = tok.vowel;
+            if (v === 'ṛ' || v === 'ṝ' || v === 'ḷ') {
+              syllables.push({ cho: 'ㄹ', jung: 'ㅡ', jong: nasalJong });
+            } else {
+              syllables.push({
+                cho: 'ㅇ',
+                jung: HANGUL_VOWEL[v] || 'ㅓ',
+                jong: nasalJong
+              });
+            }
+            atWordStart = false;
+            continue;
+          }
+
+          if (tok.type === 'SYLLABLE') {
+            const cons = tok.cons;
+            const isPalatal = (cons === 'ś' || cons === 'ñ' || cons === 'y');
+
+            // ṅ, l 위치별 처리
+            if (cons === 'ṅ' || cons === 'l') {
+              const baseJong = cons === 'ṅ' ? 'ㅇ' : 'ㄹ';
+              const prevSyl = syllables[syllables.length - 1];
+              const prevIsVowel = !!(prevSyl && !prevSyl.raw && !prevSyl.jong);
+              const nextTok = tokens[i + 1];
+              const nextIsVowel = !!(nextTok && (nextTok.type === 'VOWEL' || (nextTok.type === 'SYLLABLE' && !nextTok.virama && nextTok.vowel)));
+
+              if (tok.virama) {
+                if (prevIsVowel) {
+                  prevSyl.jong = baseJong;
+                } else {
+                  syllables.push({ cho: cons === 'ṅ' ? 'ㅇ' : 'ㄹ', jung: 'ㅡ', jong: '' });
+                }
+                atWordStart = false;
+                continue;
+              }
+
+              const jung = isPalatal ? (HANGUL_VOWEL_PALATAL[tok.vowel] || 'ㅑ') : (HANGUL_VOWEL[tok.vowel] || 'ㅓ');
+
+              if (atWordStart) {
+                if (cons === 'ṅ') {
+                  syllables.push({ cho: 'ㅇ', jung: 'ㅡ', jong: 'ㅇ' });
+                  syllables.push({ cho: 'ㅇ', jung, jong: nasalJong });
+                } else {
+                  syllables.push({ cho: 'ㄹ', jung, jong: nasalJong });
+                }
+              } else if (prevIsVowel && nextIsVowel) {
+                prevSyl.jong = baseJong;
+                syllables.push({ cho: baseJong, jung, jong: nasalJong });
+              } else if (prevIsVowel && cons === 'l') {
+                // जिला / jilā처럼 모음 뒤 l이 이어질 때 받침 ㄹ로 흡수해 질라가 되도록 처리
+                prevSyl.jong = 'ㄹ';
+                syllables.push({ cho: 'ㄹ', jung, jong: nasalJong });
+              } else {
+                syllables.push({ cho: baseJong, jung, jong: nasalJong });
+              }
+              atWordStart = false;
+              continue;
+            }
+
+            // 일반 자음 (ṛ, ḷ 포함)
+            if (tok.virama) {
+              const nextTok = tokens[i + 1];
+
+              // 같은 조음 위치 + 같은 조음 방식(파열음끼리, 파찰음끼리, 마찰음끼리 등)일 때만 앞 자음 생략
+              if (
+                nextTok &&
+                nextTok.type === 'SYLLABLE' &&
+                STOP_PLACE[cons] &&
+                CONSONANT_MANNER[cons] &&
+                STOP_PLACE[cons] === STOP_PLACE[nextTok.cons] &&
+                CONSONANT_MANNER[cons] === CONSONANT_MANNER[nextTok.cons]
+              ) {
+                atWordStart = false;
+                continue;
+              }
+
+              // ===== CyV 병합 규칙 =====
+              // 어두 또는 자음 뒤의 CyV 구조 → C를 초성으로, yV를 구개음화 모음으로 병합
+              // (모음 뒤에서는 적용하지 않음)
+              if (
+                nextTok &&
+                nextTok.type === 'SYLLABLE' &&
+                nextTok.cons === 'y' &&
+                !nextTok.virama &&
+                nextTok.vowel
+              ) {
+                const prevSyl = syllables[syllables.length - 1];
+                const afterVowel = !!(prevSyl && !prevSyl.raw && prevSyl.jung && !prevSyl.jong);
+                // 어두이거나 모음 뒤가 아닐 때만 병합
+                if (atWordStart || !afterVowel) {
+                  const cho = HANGUL_CHO[cons] || 'ㅇ';
+                  const jung = HANGUL_VOWEL_Y_GLIDE[nextTok.vowel] || 'ㅑ';
+                  const nasalFromY = nextTok.nasal ? getAnusvaraJong(tokens[i + 2]) : '';
+                  syllables.push({ cho, jung, jong: nasalFromY });
+                  i++; // y 토큰 스킵
+                  atWordStart = false;
+                  continue;
+                }
+              }
+
+              // 어말 또는 자음 앞의 y → ㅣ
+              if (cons === 'y') {
+                syllables.push({ cho: 'ㅇ', jung: 'ㅣ', jong: '' });
+                atWordStart = false;
+                continue;
+              }
+
+              const prevSyl = syllables[syllables.length - 1];
+              const isAllowedFinal = Object.prototype.hasOwnProperty.call(HANGUL_ALLOWED_JONG, cons);
+
+              // 허용된 받침(k, t, p, ṅ, n, m, ñ, l)만 이전 음절 받침으로 흡수
+              if (isAllowedFinal && prevSyl && !prevSyl.raw && !prevSyl.jong) {
+                prevSyl.jong = HANGUL_ALLOWED_JONG[cons];
+              } else if (cons === 'ṛ' || cons === 'ṛh' || cons === 'ḷ') {
+                syllables.push({ cho: 'ㄹ', jung: 'ㅡ', jong: '' });
+              } else if (cons === 'ś' || cons === 'ñ') {
+                syllables.push({ cho: HANGUL_CHO[cons], jung: 'ㅣ', jong: '' });
+              } else {
+                // k, t, p, ṅ, n, m, ñ, ं, l 외 자음은 뒤에 "ㅡ" 추가
+                syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅡ', jong: '' });
+              }
+              atWordStart = false;
+              continue;
+            }
+
+            // 모음을 가진 음절
+            if (tok.vowel === 'ṛ' || tok.vowel === 'ṝ' || tok.vowel === 'ḷ') {
+              syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅡ', jong: nasalJong });
+              syllables.push({ cho: 'ㄹ', jung: 'ㅡ', jong: '' });
+            } else if (cons === 'y') {
+              // 단독 yV (병합되지 않은 경우, 주로 모음 뒤)
+              // ya → 여 (예: anya → 언여), 그 외는 구개음화
+              if (tok.vowel === 'a') {
+                syllables.push({ cho: 'ㅇ', jung: 'ㅕ', jong: nasalJong });
+              } else {
+                const jung = HANGUL_VOWEL_PALATAL[tok.vowel] || HANGUL_VOWEL_Y_GLIDE[tok.vowel] || 'ㅑ';
+                syllables.push({ cho: 'ㅇ', jung, jong: nasalJong });
+              }
+            } else {
+              const cho = HANGUL_CHO[cons] || 'ㅇ';
+              const jung = isPalatal
+                ? (HANGUL_VOWEL_PALATAL[tok.vowel] || 'ㅑ')
+                : (HANGUL_VOWEL[tok.vowel] || 'ㅓ');
+              syllables.push({ cho, jung, jong: nasalJong });
+            }
+            atWordStart = false;
+          }
+        }
+
+        return syllables
+          .map((s) => (s.raw !== undefined ? s.raw : composeHangul(s.cho, s.jung, s.jong)))
+          .join('');
+      }
+
+      // =====================================================================
+      // 7. UI 상태 및 업데이트
+      // =====================================================================
+      let romanMode = 'precise';
+      let cyrillicMode = 'simple';
+      let currentHangulText = '';
+      let currentCyrillicText = '';
+      let pinnedChip = null;
+
+      const tooltipEl = document.getElementById('wordTooltip');
+      const tooltipPrimary = document.getElementById('tooltipPrimary');
+      const tooltipSecondary = document.getElementById('tooltipSecondary');
+      const tooltipHint = document.getElementById('tooltipHint');
+      const btnCopyTooltip = document.getElementById('btnCopyTooltip');
+
+      let lastWordsState = { devaWords: [], hangulWords: [], cyrillicWords: [], romanWords: [] };
+
+      function hideWordTooltip(force = false) {
+        if (pinnedChip && !force) return;
+        tooltipEl.classList.add('hidden');
+      }
+
+      function clearPinnedChip() {
+        if (pinnedChip) {
+          pinnedChip.classList.remove('pinned');
+          pinnedChip = null;
+        }
+        tooltipHint.classList.add('hidden');
+        tooltipEl.classList.remove('pinned');
+        tooltipEl.classList.add('hidden');
+      }
+
+      btnCopyTooltip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const textToCopy = [tooltipPrimary.textContent, tooltipSecondary.textContent].filter(Boolean).join('\n');
+        copyText(textToCopy);
+      });
+
+      function getTextareaCaretRect(textarea, position) {
+        const div = document.createElement('div');
+        const style = window.getComputedStyle(textarea);
+        const props = [
+          'boxSizing', 'width', 'overflowX', 'overflowY',
+          'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+          'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+          'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch',
+          'fontSize', 'fontSizeAdjust', 'lineHeight', 'fontFamily',
+          'textAlign', 'textTransform', 'textIndent', 'textDecoration',
+          'letterSpacing', 'wordSpacing', 'tabSize', 'whiteSpace', 'wordWrap', 'wordBreak'
+        ];
+        div.style.position = 'absolute';
+        div.style.visibility = 'hidden';
+        div.style.top = '0px';
+        div.style.left = '-9999px';
+        div.style.height = 'auto';
+        div.style.whiteSpace = 'pre-wrap';
+        div.style.wordWrap = 'break-word';
+        props.forEach((prop) => {
+          div.style[prop] = style[prop];
+        });
+
+        const textBefore = textarea.value.substring(0, position);
+        div.textContent = textBefore;
+
+        const span = document.createElement('span');
+        span.textContent = textarea.value.substring(position) || '.';
+        div.appendChild(span);
+
+        document.body.appendChild(div);
+        const taRect = textarea.getBoundingClientRect();
+        const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) * 1.4);
+        const left = taRect.left + span.offsetLeft - textarea.scrollLeft;
+        const top = taRect.top + span.offsetTop - textarea.scrollTop;
+        document.body.removeChild(div);
+
+        return {
+          left,
+          top,
+          right: left,
+          bottom: top + lineHeight,
+          width: 0,
+          height: lineHeight
+        };
+      }
+
+      function showInputWordPopup() {
+        if (pinnedChip) return;
+        const inputEl = document.getElementById('inputText');
+        const val = inputEl.value;
+        const pos = inputEl.selectionStart || 0;
+        const { hangulWords, cyrillicWords, romanWords } = lastWordsState;
+        if (!val.trim() || hangulWords.length === 0) {
+          hideWordTooltip(false);
+          return;
+        }
+        const before = val.slice(0, pos);
+        const wordIdx = Math.max(0, Math.min(hangulWords.length - 1, (before.trim() ? before.trim().split(/\s+/).length - 1 : 0)));
+        const hWord = hangulWords[wordIdx] || '';
+        const cWord = cyrillicWords[wordIdx] || '';
+        const rWord = romanWords[wordIdx] || '';
+        if (!hWord) return;
+        const caretRect = getTextareaCaretRect(inputEl, pos);
+        showWordTooltip(inputEl, hWord, `${cWord} · ${rWord}`, false, caretRect);
+      }
+
+      function setRomanMode(mode) {
+        romanMode = mode;
+        const btnPrecise = document.getElementById('btnRomanPrecise');
+        const btnSimple = document.getElementById('btnRomanSimple');
+        if (mode === 'precise') {
+          btnPrecise.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition';
+          btnSimple.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        } else {
+          btnSimple.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition';
+          btnPrecise.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        }
+        updateAll();
+      }
+
+      function setCyrillicMode(mode) {
+        cyrillicMode = mode;
+        const btnSimple = document.getElementById('btnCyrSimple');
+        const btnPrecise = document.getElementById('btnCyrPrecise');
+        if (mode === 'simple') {
+          btnSimple.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition';
+          btnPrecise.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        } else {
+          btnPrecise.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition';
+          btnSimple.className = 'px-2.5 py-0.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        }
+        updateAll();
+      }
+
+      // 이벤트 바인딩
+      const inputElRef = document.getElementById('inputText');
+      inputElRef.addEventListener('input', () => {
+        updateAll();
+        showInputWordPopup();
+      });
+      inputElRef.addEventListener('click', showInputWordPopup);
+      inputElRef.addEventListener('keyup', showInputWordPopup);
+      inputElRef.addEventListener('blur', () => {
+        if (!pinnedChip) hideWordTooltip(false);
+      });
+      document.getElementById('btnRomanPrecise').addEventListener('click', () => setRomanMode('precise'));
+      document.getElementById('btnRomanSimple').addEventListener('click', () => setRomanMode('simple'));
+      document.getElementById('btnCyrSimple').addEventListener('click', () => setCyrillicMode('simple'));
+      document.getElementById('btnCyrPrecise').addEventListener('click', () => setCyrillicMode('precise'));
+      document.querySelectorAll('.sample-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('inputText').value = btn.dataset.sample;
+          updateAll();
+        });
+      });
+
+      // 복사 버튼들
+      document.getElementById('btnCopyInput').addEventListener('click', () => {
+        copyText(document.getElementById('inputText').value);
+      });
+      document.getElementById('btnCopyRoman').addEventListener('click', () => {
+        copyText(document.getElementById('romanOutput').textContent);
+      });
+      document.getElementById('btnCopyHangul').addEventListener('click', () => {
+        copyText(currentHangulText);
+      });
+      document.getElementById('btnCopyCyrillic').addEventListener('click', () => {
+        copyText(currentCyrillicText);
+      });
+      document.getElementById('btnCopyDeva').addEventListener('click', () => {
+        copyText(document.getElementById('devaOutput').textContent);
+      });
+      document.getElementById('btnClearAll').addEventListener('click', () => {
+        document.getElementById('inputText').value = '';
+        updateAll();
+      });
+
+      const modal = document.getElementById('rulesModal');
+      document.getElementById('btnOpenRules').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('btnCloseRules').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+
+      // 바깥 클릭 시 고정 해제
+      document.addEventListener('click', (e) => {
+        if (pinnedChip && !tooltipEl.contains(e.target) && !pinnedChip.contains(e.target)) {
+          clearPinnedChip();
+        }
+      });
+
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
