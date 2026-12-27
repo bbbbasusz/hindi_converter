@@ -158,7 +158,7 @@
           <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
             <div class="flex items-center gap-2">
             <span class="text-sm font-semibold text-slate-800">한글 변환</span>
-            <span class="text-[11px] text-slate-500">무기음 된소리 · ṛ/ḷ=ㄹ · a=ㅓ · bh/dh/gh=ㅂ/ㄷ/ㄱ</span>
+            <span class="text-[11px] text-slate-500">무기음 된소리 · 어말/유성 앞 ktp=끄뜨쁘 · 무성 앞 받침ㄱㅅㅂ · a=ㅓ</span>
           </div>
           <button type="button" id="btnCopyHangul" class="px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
               복사
@@ -237,7 +237,8 @@
       <ul class="text-sm text-slate-700 space-y-2 list-disc pl-5 leading-relaxed">
         <li><strong>무기음</strong>은 한글 된소리로 표시합니다.</li>
         <li><strong>특수 치환</strong>: <code class="bg-slate-100 px-1 rounded">s=ㅆ</code>, <code class="bg-slate-100 px-1 rounded">ś=ㅅ+ㅣ</code>, <code class="bg-slate-100 px-1 rounded">ṣ=ㅅ</code>, <code class="bg-slate-100 px-1 rounded">ñ=ㄴ+ㅣ</code> (<code>+ㅣ</code>는 ㅑ, ㅕ, ㅛ, ㅠ, ㅒ, ㅖ 등 구개음화 모음으로 반영).</li>
-        <li><strong>음절말 받침 제한</strong>: <code class="bg-slate-100 px-1 rounded">k, t, p, ṅ, n, m, ñ, ं, l</code> 외의 자음이 음절말에 오면 자음 뒤에 <code class="bg-slate-100 px-1 rounded">ㅡ</code>를 추가합니다.</li>
+        <li><strong>k / t / p / kh / th / ph 위치별 표기</strong>: 어말 또는 유성자음 앞에서는 <code class="bg-slate-100 px-1 rounded">끄 · 뜨 · 쁘 · 크 · 트 · 프</code>로 표기합니다. 무성자음 앞에서는 무기음 <code class="bg-slate-100 px-1 rounded">k t p</code>는 받침 <code class="bg-slate-100 px-1 rounded">ㄱ · ㅅ · ㅂ</code>, 유기음 <code class="bg-slate-100 px-1 rounded">kh th ph</code>는 <code class="bg-slate-100 px-1 rounded">크 · 트 · 프</code>로 표기합니다.</li>
+        <li><strong>음절말 받침 제한</strong>: <code class="bg-slate-100 px-1 rounded">ṅ, n, m, ñ, ं, l</code> 및 (무성자음 앞의) <code class="bg-slate-100 px-1 rounded">k, t, p</code> 외의 자음이 음절말에 오면 자음 뒤에 <code class="bg-slate-100 px-1 rounded">ㅡ</code>를 추가합니다.</li>
         <li><strong>아누스바라(ं) 동화</strong>: 뒤 자음이 연구개음·후음이면 <code class="bg-slate-100 px-1 rounded">ㅇ</code>, 경구개·권설·치조(치음)이면 <code class="bg-slate-100 px-1 rounded">ㄴ</code>, 양순음이면 <code class="bg-slate-100 px-1 rounded">ㅁ</code>으로 변환합니다.</li>
         <li><strong>같은 조음 위치 겹자음</strong>: 파열음·파찰음·마찰음이 같은 조음 위치로 겹칠 때 뒤 자음만 변환합니다 (예: <code class="bg-slate-100 px-1 rounded">cch→ㅊ</code>, <code class="bg-slate-100 px-1 rounded">kk→ㄲ</code>, <code class="bg-slate-100 px-1 rounded">tt→ㄸ</code>, <code class="bg-slate-100 px-1 rounded">ss→ㅆ</code>; 비음 <code class="bg-slate-100 px-1 rounded">mm</code> 등은 기존과 동일).</li>
         <li><strong>ṅ, l 위치별 표기</strong>: 받침은 <code class="bg-slate-100 px-1 rounded">ㅇ, ㄹ</code>, 모음 사이는 <code class="bg-slate-100 px-1 rounded">ㅇㅇ, ㄹㄹ</code>, 어두는 <code class="bg-slate-100 px-1 rounded">응ㅇ, ㄹ</code>로 처리합니다.</li>
@@ -341,9 +342,34 @@
       };
 
       const HANGUL_ALLOWED_JONG = {
-        //'k': 'ㄱ', 't': 'ㅅ', 'p': 'ㅂ', 
         'ṅ': 'ㅇ', 'ṇ': 'ㄴ', 'n': 'ㄴ', 'm': 'ㅁ', 'ñ': 'ㄴ', 'l': 'ㄹ'
       };
+
+      // k/t/p 무성자음 앞 받침 매핑
+      const HANGUL_KTP_JONG = {
+        'k': 'ㄱ', 't': 'ㅅ', 'p': 'ㅂ'
+      };
+
+      // 어말·유성자음 앞 전체 음절 표기 (끄/뜨/쁘/크/트/프)
+      const HANGUL_KTP_FULL = {
+        'k':  { cho: 'ㄲ', jung: 'ㅡ' },
+        't':  { cho: 'ㄸ', jung: 'ㅡ' },
+        'p':  { cho: 'ㅃ', jung: 'ㅡ' },
+        'kh': { cho: 'ㅋ', jung: 'ㅡ' },
+        'th': { cho: 'ㅌ', jung: 'ㅡ' },
+        'ph': { cho: 'ㅍ', jung: 'ㅡ' }
+      };
+
+      // 무성 자음 (voiceless)
+      const VOICELESS_CONS = new Set([
+        'k', 'kh', 'c', 'ch', 'ṭ', 'ṭh', 't', 'th', 'p', 'ph',
+        'ś', 'ṣ', 's', 'h', 'q', 'f'
+      ]);
+
+      // 유성 자음 (voiced) — 그 외 자음은 유성으로 취급
+      function isVoicedCons(cons) {
+        return !VOICELESS_CONS.has(cons);
+      }
 
       const CYR_CONS = {
         'k': 'к', 'kh': 'кх', 'g': 'г', 'gh': 'гх', 'ṅ': 'нг',
@@ -982,10 +1008,44 @@
                 continue;
               }
 
+              // ===== k / t / p / kh / th / ph 위치별 규칙 =====
+              // 어말·유성자음 앞: 끄/뜨/쁘/크/트/프
+              // 무성자음 앞: k t p → 받침 ㄱ/ㅅ/ㅂ, kh th ph → 크/트/프
+              if (HANGUL_KTP_FULL[cons]) {
+                const nextIsVoiceless = !!(
+                  nextTok &&
+                  nextTok.type === 'SYLLABLE' &&
+                  VOICELESS_CONS.has(nextTok.cons)
+                );
+
+                if (nextIsVoiceless) {
+                  // 무성자음 앞
+                  if (HANGUL_KTP_JONG[cons]) {
+                    // k t p → 가능하면 받침
+                    const prevSyl = syllables[syllables.length - 1];
+                    if (prevSyl && !prevSyl.raw && !prevSyl.jong) {
+                      prevSyl.jong = HANGUL_KTP_JONG[cons];
+                    } else {
+                      syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅡ', jong: '' });
+                    }
+                  } else {
+                    // kh th ph → 크/트/프
+                    const full = HANGUL_KTP_FULL[cons];
+                    syllables.push({ cho: full.cho, jung: full.jung, jong: '' });
+                  }
+                } else {
+                  // 어말 또는 유성자음 앞 → 끄/뜨/쁘/크/트/프
+                  const full = HANGUL_KTP_FULL[cons];
+                  syllables.push({ cho: full.cho, jung: full.jung, jong: '' });
+                }
+                atWordStart = false;
+                continue;
+              }
+
               const prevSyl = syllables[syllables.length - 1];
               const isAllowedFinal = Object.prototype.hasOwnProperty.call(HANGUL_ALLOWED_JONG, cons);
 
-              // 허용된 받침(k, t, p, ṅ, n, m, ñ, l)만 이전 음절 받침으로 흡수
+              // 허용된 받침(ṅ, n, m, ñ, l)만 이전 음절 받침으로 흡수
               if (isAllowedFinal && prevSyl && !prevSyl.raw && !prevSyl.jong) {
                 prevSyl.jong = HANGUL_ALLOWED_JONG[cons];
               } else if (cons === 'ṛ' || cons === 'ṛh' || cons === 'ḷ') {
@@ -993,7 +1053,7 @@
               } else if (cons === 'ś' || cons === 'ñ') {
                 syllables.push({ cho: HANGUL_CHO[cons], jung: 'ㅣ', jong: '' });
               } else {
-                // k, t, p, ṅ, n, m, ñ, ं, l 외 자음은 뒤에 "ㅡ" 추가
+                // 그 외 자음은 뒤에 "ㅡ" 추가
                 syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅡ', jong: '' });
               }
               atWordStart = false;
