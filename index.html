@@ -145,7 +145,7 @@
             </button>
           </div>
           <!-- 높이 고정 -->
-          <div id="romanOutput" class="text-sm sm:text-base font-medium text-slate-800 h-8 overflow-y-auto break-words leading-snug">
+          <div id="romanOutput" class="text-sm sm:text-base font-medium text-slate-800 h-8 overflow-y-auto whitespace-pre-wrap break-words leading-snug">
             dhanyavāda
           </div>
         </div>
@@ -287,13 +287,15 @@
       // 데바나가리 독립 모음
       const DEVA_VOWEL_INDEP = {
         'अ': 'a', 'आ': 'ā', 'इ': 'i', 'ई': 'ī', 'उ': 'u', 'ऊ': 'ū',
-        'ऋ': 'ṛ', 'ॠ': 'ṝ', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au'
+        'ऋ': 'ṛ', 'ॠ': 'ṝ', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au',
+        'ऑ': 'ô'
       };
 
       // 데바나가리 모음 부호 (matra)
       const DEVA_MATRA = {
         'ा': 'ā', 'ि': 'i', 'ी': 'ī', 'ु': 'u', 'ू': 'ū',
-        'ृ': 'ṛ', 'ॄ': 'ṝ', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au'
+        'ृ': 'ṛ', 'ॄ': 'ṝ', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+        'ॉ': 'ô'
       };
 
       // 역변환용 (IAST -> 데바나가리)
@@ -325,20 +327,20 @@
       const HANGUL_VOWEL = {
         'a': 'ㅓ', 'ā': 'ㅏ', 'i': 'ㅣ', 'ī': 'ㅣ',
         'u': 'ㅜ', 'ū': 'ㅜ', 'e': 'ㅔ', 'ai': 'ㅐ',
-        'o': 'ㅗ', 'au': 'ㅗ'
+        'o': 'ㅗ', 'au': 'ㅗ', 'ô': 'ㅗ'
       };
 
       const HANGUL_VOWEL_PALATAL = {
         'a': 'ㅕ', 'ā': 'ㅑ', 'i': 'ㅣ', 'ī': 'ㅣ',
         'u': 'ㅠ', 'ū': 'ㅠ', 'e': 'ㅖ', 'ai': 'ㅒ',
-        'o': 'ㅛ', 'au': 'ㅛ'
+        'o': 'ㅛ', 'au': 'ㅛ', 'ô': 'ㅛ'
       };
 
       // y-glide 전용 (병합 시 ya/yā → ㅑ 등)
       const HANGUL_VOWEL_Y_GLIDE = {
         'a': 'ㅑ', 'ā': 'ㅑ', 'i': 'ㅣ', 'ī': 'ㅣ',
         'u': 'ㅠ', 'ū': 'ㅠ', 'e': 'ㅖ', 'ai': 'ㅒ',
-        'o': 'ㅛ', 'au': 'ㅛ'
+        'o': 'ㅛ', 'au': 'ㅛ', 'ô': 'ㅛ'
       };
 
       const HANGUL_ALLOWED_JONG = {
@@ -394,13 +396,13 @@
       const CYR_VOWEL = {
         'a': 'а', 'ā': 'а', 'i': 'и', 'ī': 'и',
         'u': 'у', 'ū': 'у', 'ṛ': 'ри', 'ṝ': 'ри',
-        'e': 'е', 'ai': 'ай', 'o': 'о', 'au': 'ау'
+        'e': 'е', 'ai': 'ай', 'o': 'о', 'au': 'ау', 'ô': 'о'
       };
 
       const CYR_VOWEL_PRECISE = {
         'a': 'ә', 'ā': 'а', 'i': 'и', 'ī': 'ӣ',
         'u': 'у', 'ū': 'ӯ', 'ṛ': 'р̣', 'ṝ': 'р̣̄',
-        'e': 'е', 'ai': 'ай', 'o': 'о̄', 'au': 'ау'
+        'e': 'е', 'ai': 'ай', 'o': 'о̄', 'au': 'ау', 'ô': 'а̊'
       };
 
       const ROMAN_TOKENS = [
@@ -681,6 +683,23 @@
         let i = 0;
 
         while (i < lower.length) {
+          // 연속 모음 장단(uuu, iiii, iiy 등)을 단일 토큰으로 묶어 역변환/로마자/키릴에 반영
+          if (lower.startsWith('uuu', i)) {
+            tokens.push({ type: 'V', val: 'uuu' });
+            i += 3;
+            continue;
+          }
+          if (lower.startsWith('iiii', i)) {
+            tokens.push({ type: 'V', val: 'iiii' });
+            i += 4;
+            continue;
+          }
+          if (lower.startsWith('iiy', i)) {
+            tokens.push({ type: 'V', val: 'iiy' });
+            i += 3;
+            continue;
+          }
+
           let matched = null;
           for (const candidate of ROMAN_TOKENS) {
             if (lower.startsWith(candidate, i)) {
@@ -717,6 +736,18 @@
             continue;
           }
           if (t.type === 'V') {
+            if (t.val === 'uuu') {
+              out += 'उउउ';
+              continue;
+            }
+            if (t.val === 'iiii') {
+              out += 'इइइइ';
+              continue;
+            }
+            if (t.val === 'iiy') {
+              out += 'इइय्';
+              continue;
+            }
             out += IAST_TO_INDEP[t.val] || t.val;
             continue;
           }
@@ -724,6 +755,21 @@
             const devaCons = IAST_TO_DEVA_CONS[t.val] || t.val;
             const next = tokens[i + 1];
             if (next && next.type === 'V') {
+              if (next.val === 'uuu') {
+                out += devaCons + 'ुउउ';
+                i++;
+                continue;
+              }
+              if (next.val === 'iiii') {
+                out += devaCons + 'िइइइ';
+                i++;
+                continue;
+              }
+              if (next.val === 'iiy') {
+                out += devaCons + 'िइय्';
+                i++;
+                continue;
+              }
               out += devaCons + (next.val === 'a' ? '' : (IAST_TO_MATRA[next.val] || ''));
               i++;
             } else {
@@ -759,6 +805,18 @@
           }
           if (t.type === 'VOWEL') {
             const nasalMark = t.nasal ? (precise ? 'ᵸ' : 'н') : '';
+            if (t.vowel === 'uuu') {
+              out += (precise ? 'ӯӯӯ' : 'ууу') + nasalMark;
+              continue;
+            }
+            if (t.vowel === 'iiii') {
+              out += (precise ? 'ӣӣӣӣ' : 'ииии') + nasalMark;
+              continue;
+            }
+            if (t.vowel === 'iiy') {
+              out += (precise ? 'ӣӣй' : 'иий') + nasalMark;
+              continue;
+            }
             out += (vowelMap[t.vowel] || 'а') + nasalMark;
             continue;
           }
@@ -777,7 +835,13 @@
               }
             }
             const c = consMap[t.cons] || t.cons;
-            const v = t.vowel ? (vowelMap[t.vowel] || (precise ? 'ә' : 'а')) : '';
+            let v = '';
+            if (t.vowel) {
+              if (t.vowel === 'uuu') v = precise ? 'ӯӯӯ' : 'ууу';
+              else if (t.vowel === 'iiii') v = precise ? 'ӣӣӣӣ' : 'ииии';
+              else if (t.vowel === 'iiy') v = precise ? 'ӣӣй' : 'иий';
+              else v = vowelMap[t.vowel] || (precise ? 'ә' : 'а');
+            }
             out += c + v + nasalMark + (t.visarga ? 'х' : '');
           }
         }
@@ -793,6 +857,11 @@
             .replace(/йу/g, 'ю');
         } else {
           out = out.replace(/йа/g, 'я').replace(/йу/g, 'ю');
+        }
+
+        // 모음 장단(uu/ū, iiii/ī, iiy) 반영: 간략 키릴에서도 장모음/이중 표기 유지
+        if (!precise) {
+          out = out.replace(/уу/g, 'уу').replace(/ииии/g, 'ии').replace(/иий/g, 'ий');
         }
         return out;
       }
@@ -811,9 +880,12 @@
 
       function toRomanSimple(precise) {
         return precise
+          .replace(/uuu/g, 'uuu')
+          .replace(/iiii/g, 'iiii')
+          .replace(/iiy/g, 'iiy')
           .replace(/ā/g, 'aa')
-          .replace(/ī/g, 'i')
-          .replace(/ū/g, 'u')
+          .replace(/ī/g, 'ii')
+          .replace(/ū/g, 'uu')
           .replace(/ṛ/g, 'ri')
           .replace(/ṝ/g, 'ri')
           .replace(/ṅ/g, 'n')
@@ -902,7 +974,11 @@
 
           if (tok.type === 'VOWEL') {
             const v = tok.vowel;
-            if (v === 'ṛ' || v === 'ṝ' || v === 'ḷ') {
+            if (v === 'uuu' || v === 'ū') {
+              syllables.push({ cho: 'ㅇ', jung: 'ㅜ', jong: nasalJong });
+            } else if (v === 'iiii' || v === 'iiy' || v === 'ī') {
+              syllables.push({ cho: 'ㅇ', jung: 'ㅣ', jong: nasalJong });
+            } else if (v === 'ṛ' || v === 'ṝ' || v === 'ḷ') {
               syllables.push({ cho: 'ㄹ', jung: 'ㅡ', jong: nasalJong });
             } else {
               syllables.push({
@@ -925,13 +1001,21 @@
               const prevSyl = syllables[syllables.length - 1];
               const prevIsVowel = !!(prevSyl && !prevSyl.raw && !prevSyl.jong);
               const nextTok = tokens[i + 1];
-              const nextIsVowel = !!(nextTok && (nextTok.type === 'VOWEL' || (nextTok.type === 'SYLLABLE' && !nextTok.virama && nextTok.vowel)));
+              const nextIsVowel = !!(
+                (tok.vowel && !tok.virama) ||
+                (nextTok && (nextTok.type === 'VOWEL' || (nextTok.type === 'SYLLABLE' && !nextTok.virama && nextTok.vowel)))
+              );
 
               if (tok.virama) {
+                if (prevIsVowel && nextIsVowel && cons === 'ṅ') {
+                  prevSyl.jong = 'ㅇ';
+                  atWordStart = false;
+                  continue;
+                }
                 if (prevIsVowel) {
                   prevSyl.jong = baseJong;
                 } else {
-                  syllables.push({ cho: cons === 'ṅ' ? 'ㅇ' : 'ㄹ', jung: 'ㅡ', jong: '' });
+                  syllables.push({ cho: 'ㅇ', jung: 'ㅡ', jong: baseJong });
                 }
                 atWordStart = false;
                 continue;
@@ -1001,13 +1085,6 @@
                 }
               }
 
-              // 어말 또는 자음 앞의 y → ㅣ
-              if (cons === 'y') {
-                syllables.push({ cho: 'ㅇ', jung: 'ㅣ', jong: '' });
-                atWordStart = false;
-                continue;
-              }
-
               // ===== k / t / p / kh / th / ph 위치별 규칙 =====
               // 어말·유성자음 앞: 끄/뜨/쁘/크/트/프
               // 무성자음 앞: k t p → 받침 ㄱ/ㅅ/ㅂ, kh th ph → 크/트/프
@@ -1042,6 +1119,17 @@
                 continue;
               }
 
+              // 어말 또는 자음 앞의 y → ㅣ (단, 앞 모음이 i/ī인 iy는 "ㅣ이"가 아닌 "ㅣ")
+              if (cons === 'y') {
+                const prevSyl = syllables[syllables.length - 1];
+                const prevIsI = !!(prevSyl && !prevSyl.raw && prevSyl.jung === 'ㅣ' && !prevSyl.jong);
+                if (!prevIsI) {
+                  syllables.push({ cho: 'ㅇ', jung: 'ㅣ', jong: '' });
+                }
+                atWordStart = false;
+                continue;
+              }
+
               const prevSyl = syllables[syllables.length - 1];
               const isAllowedFinal = Object.prototype.hasOwnProperty.call(HANGUL_ALLOWED_JONG, cons);
 
@@ -1061,24 +1149,45 @@
             }
 
             // 모음을 가진 음절
-            if (tok.vowel === 'ṛ' || tok.vowel === 'ṝ' || tok.vowel === 'ḷ') {
-              syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅡ', jong: nasalJong });
-              syllables.push({ cho: 'ㄹ', jung: 'ㅡ', jong: '' });
-            } else if (cons === 'y') {
-              // 단독 yV (병합되지 않은 경우, 주로 모음 뒤)
+            if (tok.vowel === 'uuu' || tok.vowel === 'ū') {
+              syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅜ', jong: nasalJong });
+            } else if (tok.vowel === 'iiii' || tok.vowel === 'iiy' || tok.vowel === 'ī') {
+              syllables.push({ cho: HANGUL_CHO[cons] || 'ㅇ', jung: 'ㅣ', jong: nasalJong });
+            } else if (tok.vowel === 'ṛ' || tok.vowel === 'ṝ' || tok.vowel === 'ḷ') {
               // ya → 여 (예: anya → 언여), 그 외는 구개음화
               if (tok.vowel === 'a') {
                 syllables.push({ cho: 'ㅇ', jung: 'ㅕ', jong: nasalJong });
               } else {
                 const jung = HANGUL_VOWEL_PALATAL[tok.vowel] || HANGUL_VOWEL_Y_GLIDE[tok.vowel] || 'ㅑ';
-                syllables.push({ cho: 'ㅇ', jung, jong: nasalJong });
+                const prevSyl = syllables[syllables.length - 1];
+                const prevIsSameJung = !!(prevSyl && !prevSyl.raw && !prevSyl.jong && prevSyl.jung === jung);
+                // i/ī 뒤 y + i/ī (iiy 등)는 중복 '이'를 만들지 않고 기존 음절에 흡수
+                if (!(prevIsSameJung && (tok.vowel === 'i' || tok.vowel === 'ī'))) {
+                  syllables.push({ cho: 'ㅇ', jung, jong: nasalJong });
+                } else if (nasalJong) {
+                  prevSyl.jong = nasalJong;
+                }
               }
             } else {
               const cho = HANGUL_CHO[cons] || 'ㅇ';
               const jung = isPalatal
                 ? (HANGUL_VOWEL_PALATAL[tok.vowel] || 'ㅑ')
                 : (HANGUL_VOWEL[tok.vowel] || 'ㅓ');
-              syllables.push({ cho, jung, jong: nasalJong });
+              const prevSyl = syllables[syllables.length - 1];
+              // a를 제외한 모음(i, ī, u, ū, e, o 등)의 연속 장단은 한글에서 중복 모음으로 늘리지 않음
+              const isLongNonA = tok.vowel && tok.vowel !== 'a' && tok.vowel !== 'ā';
+              if (
+                isLongNonA &&
+                cons !== 'y' &&
+                prevSyl &&
+                !prevSyl.raw &&
+                !prevSyl.jong &&
+                prevSyl.jung === jung
+              ) {
+                if (nasalJong) prevSyl.jong = nasalJong;
+              } else {
+                syllables.push({ cho, jung, jong: nasalJong });
+              }
             }
             atWordStart = false;
           }
@@ -1086,7 +1195,41 @@
 
         return syllables
           .map((s) => (s.raw !== undefined ? s.raw : composeHangul(s.cho, s.jung, s.jong)))
-          .join('');
+          .join('')
+          .replace(/([가-힣])이+/g, (match, prevChar, offset, fullStr) => {
+            const code = prevChar.charCodeAt(0);
+            if (code >= 0xAC00 && code <= 0xD7A3) {
+              const jungIdx = Math.floor(((code - 0xAC00) % 588) / 28);
+              const jongIdx = (code - 0xAC00) % 28;
+              // 앞 음절이 받침 없고 중성이 'ㅣ'(20)면 반복된 '이'는 장음 꼬리이므로 합침
+              if (jongIdx === 0 && jungIdx === 20) return prevChar;
+            }
+            return match;
+          })
+          .replace(/([가-힣])우+/g, (match, prevChar, offset, fullStr) => {
+            const code = prevChar.charCodeAt(0);
+            if (code >= 0xAC00 && code <= 0xD7A3) {
+              const jungIdx = Math.floor(((code - 0xAC00) % 588) / 28);
+              const jongIdx = (code - 0xAC00) % 28;
+              if (jongIdx === 0 && jungIdx === 13) return prevChar;
+            }
+            return match;
+          })
+          .replace(/([가-힣])오+/g, (match, prevChar) => {
+            const code = prevChar.charCodeAt(0);
+            if (code >= 0xAC00 && code <= 0xD7A3) {
+              const jungIdx = Math.floor(((code - 0xAC00) % 588) / 28);
+              const jongIdx = (code - 0xAC00) % 28;
+              if (jongIdx === 0 && jungIdx === 8) return prevChar;
+            }
+            return match;
+          })
+          .replace(/우{2,}/g, '우')
+          .replace(/오{2,}/g, '오')
+          .replace(/이{2,}/g, '이')
+          .replace(/에{2,}/g, '에')
+          .replace(/iiii/g, 'ㅣ')
+          .replace(/iiy/g, 'ㅣ');
       }
 
       // =====================================================================
